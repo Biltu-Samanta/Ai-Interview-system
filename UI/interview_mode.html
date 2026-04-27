@@ -1,0 +1,743 @@
+<!DOCTYPE html>
+<html class="light" lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>InterviewAI - Live Interview Room</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800&family=Inter:wght@400;500;600&family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet"/>
+<style>
+    .material-symbols-outlined { font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24; }
+    .message-scroll::-webkit-scrollbar { width:4px; }
+    .message-scroll::-webkit-scrollbar-track { background:transparent; }
+    .message-scroll::-webkit-scrollbar-thumb { background:#E2E8F0; border-radius:10px; }
+
+    /* Camera feed */
+    #camera-feed { width:100%; height:100%; object-fit:cover; }
+    #no-camera { display:flex; flex-direction:column; align-items:center; justify-content:center; height:100%; color:#94a3b8; gap:12px; }
+
+    /* Typing indicator */
+    @keyframes blink { 0%,100%{opacity:0.3} 50%{opacity:1} }
+    .dot { width:6px; height:6px; border-radius:50%; background:#3b82f6; animation:blink 1.2s infinite; }
+    .dot:nth-child(2) { animation-delay:0.2s; }
+    .dot:nth-child(3) { animation-delay:0.4s; }
+
+    /* Interview ended overlay */
+    #ended-overlay { display:none; }
+    #ended-overlay.show { display:flex; }
+
+    /* Mic active pulse */
+    @keyframes mic-pulse { 0%{box-shadow:0 0 0 0 rgba(239,68,68,0.5)} 70%{box-shadow:0 0 0 12px rgba(239,68,68,0)} 100%{box-shadow:0 0 0 0 rgba(239,68,68,0)} }
+    .mic-active { animation:mic-pulse 1.2s infinite; }
+
+    /* Message animation */
+    @keyframes fadeIn { from{opacity:0;transform:translateY(8px)} to{opacity:1;transform:translateY(0)} }
+    .msg-animate { animation:fadeIn 0.3s ease forwards; }
+
+    /* Voice record button */
+    @keyframes voice-record { 0%,100%{transform:scale(1)} 50%{transform:scale(1.12)} }
+    #voice-record-btn.recording { background: rgba(239,68,68,0.15) !important; animation:voice-record 0.9s infinite; }
+    #voice-record-btn.recording span { color: #ef4444 !important; }
+
+    /* TTS speaker indicator */
+    #tts-indicator { display:none; }
+    #tts-indicator.speaking { display:flex; }
+    @keyframes wave { 0%,100%{transform:scaleY(1)} 50%{transform:scaleY(2)} }
+    .wave-bar { width:3px; border-radius:2px; background:#3b82f6; animation:wave 0.8s ease-in-out infinite; }
+    .wave-bar:nth-child(2){animation-delay:0.1s} .wave-bar:nth-child(3){animation-delay:0.2s} .wave-bar:nth-child(4){animation-delay:0.15s}
+</style>
+<script id="tailwind-config">
+    tailwind.config = {
+        darkMode:"class",
+        theme:{
+            extend:{
+                "colors":{
+                    "primary":"#004ac6","primary-container":"#2563eb","primary-fixed":"#dbe1ff",
+                    "on-primary":"#ffffff","on-primary-container":"#eeefff","on-primary-fixed":"#00174b",
+                    "surface":"#f8f9ff","surface-container":"#e5eeff","surface-container-low":"#eff4ff",
+                    "surface-container-lowest":"#ffffff","surface-container-high":"#dce9ff",
+                    "on-surface":"#0b1c30","on-surface-variant":"#434655","secondary":"#565e74",
+                    "secondary-container":"#dae2fd","outline":"#737686","outline-variant":"#c3c6d7",
+                    "tertiary-container":"#bc4800","error":"#ba1a1a","background":"#f8f9ff",
+                },
+                "borderRadius":{"DEFAULT":"0.125rem","lg":"0.25rem","xl":"0.5rem","full":"0.75rem"},
+                "fontFamily":{"body-md":["Inter"],"body-sm":["Inter"],"headline-md":["Manrope"]},
+                "fontSize":{
+                    "body-md":["16px",{"lineHeight":"24px","fontWeight":"400"}],
+                    "body-sm":["14px",{"lineHeight":"20px","fontWeight":"400"}],
+                    "headline-md":["24px",{"lineHeight":"32px","letterSpacing":"-0.01em","fontWeight":"600"}],
+                }
+            }
+        }
+    }
+</script>
+</head>
+<body class="bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 font-body-md min-h-screen flex flex-col transition-colors duration-300">
+
+<!-- TopAppBar -->
+<header class="bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 fixed top-0 w-full z-50">
+<div class="flex justify-between items-center px-4 md:px-8 py-3 w-full">
+    <div class="flex items-center gap-4">
+        <a href="index.html" class="flex items-center gap-1.5 text-slate-500 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 transition-colors text-sm font-medium" title="Back to Home">
+            <span class="material-symbols-outlined text-[20px]">home</span>
+            <span class="hidden sm:inline">Home</span>
+        </a>
+        <span class="text-slate-300 dark:text-slate-700">|</span>
+        <span class="text-xl font-bold tracking-tighter text-slate-900 dark:text-white font-headline-md">InterviewAI</span>
+        <!-- Session info -->
+        <div id="session-info" class="hidden items-center gap-1.5 bg-blue-50 dark:bg-blue-900/30 border border-blue-200 dark:border-blue-800 text-blue-700 dark:text-blue-300 px-2 py-0.5 rounded-full text-xs font-medium">
+            <span class="material-symbols-outlined text-[14px]">person</span>
+            <span id="session-skills-count">Loading...</span>
+        </div>
+    </div>
+    <div class="flex items-center gap-3">
+        <button id="theme-toggle" title="Toggle theme" class="p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors text-slate-500 dark:text-slate-400 flex items-center justify-center">
+            <span class="material-symbols-outlined text-[20px]" id="theme-icon">light_mode</span>
+        </button>
+        <!-- CV Monitor Toggle -->
+        <button id="cv-btn" onclick="startCVMonitor()"
+            class="bg-orange-500 hover:bg-orange-600 text-white px-3 py-2 rounded-xl text-body-sm font-semibold hover:opacity-90 transition-all flex items-center gap-1.5 text-xs">
+            <span class="material-symbols-outlined text-[16px]">visibility</span>
+            Start CV Monitor
+        </button>
+        <!-- End Interview -->
+        <button id="end-btn" onclick="endInterview()"
+            class="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-xl text-body-sm font-semibold transition-all flex items-center gap-1.5">
+            <span class="material-symbols-outlined text-[18px]">call_end</span>
+            End Interview
+        </button>
+    </div>
+</div>
+</header>
+
+<!-- Main Content -->
+<main class="flex-grow pt-16 flex h-screen overflow-hidden bg-slate-100 dark:bg-slate-950 transition-colors duration-300">
+<div class="flex flex-col md:flex-row w-full h-full max-w-[1440px] mx-auto px-4 md:px-6 py-4 md:py-6 gap-4 md:gap-6">
+
+    <!-- Left Column: Camera Feed (65%) -->
+    <section class="flex-[0.65] flex flex-col min-h-[40vh] md:h-full relative">
+        <div class="flex-grow bg-slate-900 rounded-xl overflow-hidden relative border border-slate-700 group shadow-2xl">
+
+            <!-- Camera Video Element -->
+            <video id="camera-feed" autoplay muted playsinline class="w-full h-full object-cover"></video>
+
+            <!-- No-Camera Placeholder -->
+            <div id="no-camera" class="absolute inset-0 bg-slate-900">
+                <span class="material-symbols-outlined text-5xl text-slate-600">videocam_off</span>
+                <p class="text-slate-500 text-sm">Camera not started</p>
+                <button onclick="startCamera()" class="mt-2 bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg text-sm font-semibold transition-all">
+                    Enable Camera
+                </button>
+            </div>
+
+            <!-- LIVE Badge -->
+            <div class="absolute top-4 left-4 z-10 flex items-center gap-2 bg-black/50 backdrop-blur-md px-3 py-1.5 rounded-full border border-white/10">
+                <div id="live-dot" class="w-2 h-2 rounded-full bg-red-500 animate-pulse"></div>
+                <span id="live-label" class="text-white text-body-sm font-medium">LIVE: AI Interview Session</span>
+            </div>
+
+            <!-- AI Insight chip -->
+            <div class="absolute top-4 right-4 z-10 flex flex-col gap-2 items-end">
+                <div id="ai-insight-chip" class="hidden bg-white/90 dark:bg-slate-800/90 backdrop-blur-md border border-slate-200 dark:border-slate-700 px-3 py-1.5 rounded-xl flex items-center gap-2 shadow-sm">
+                    <span class="material-symbols-outlined text-primary text-[18px]">monitoring</span>
+                    <span id="ai-insight-text" class="text-primary font-semibold text-body-sm text-sm">AI Insight</span>
+                </div>
+            </div>
+
+            <!-- Timer & Controls Overlay -->
+            <div class="absolute bottom-6 left-1/2 -translate-x-1/2 flex flex-col items-center gap-3 z-20">
+                <!-- Timer -->
+                <div class="bg-black/40 backdrop-blur-md px-4 py-1.5 rounded-full text-white text-sm font-mono font-semibold border border-white/10">
+                    <span id="timer">00:00</span>
+                </div>
+                <!-- Controls -->
+                <div class="flex items-center gap-3">
+                    <button id="mic-btn" onclick="toggleMic()"
+                        class="w-12 h-12 flex items-center justify-center bg-white/10 hover:bg-white/20 backdrop-blur-lg border border-white/20 rounded-full transition-all">
+                        <span id="mic-icon" class="material-symbols-outlined text-white">mic</span>
+                    </button>
+                    <button onclick="toggleCamera()"
+                        class="w-12 h-12 flex items-center justify-center bg-white/10 hover:bg-white/20 backdrop-blur-lg border border-white/20 rounded-full transition-all">
+                        <span id="cam-icon" class="material-symbols-outlined text-white">videocam</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Questions Queue (below camera) -->
+        <div class="mt-3 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-700 p-4">
+            <p class="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">Interview Progress</p>
+            <div class="flex items-center gap-2">
+                <div id="q-progress-bar" class="flex-1 bg-slate-200 dark:bg-slate-700 rounded-full h-1.5">
+                    <div id="q-progress-fill" class="bg-blue-500 h-1.5 rounded-full transition-all duration-500" style="width:0%"></div>
+                </div>
+                <span id="q-count" class="text-xs text-slate-500 dark:text-slate-400 shrink-0">0 / 10 questions</span>
+            </div>
+        </div>
+    </section>
+
+    <!-- Right Column: AI Chatbox (35%) -->
+    <aside class="flex-[0.35] flex flex-col h-[50vh] md:h-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl overflow-hidden shadow-sm transition-colors duration-300">
+
+        <!-- Chat Header -->
+        <div class="px-5 py-4 border-b border-slate-100 dark:border-slate-700 bg-white dark:bg-slate-900 flex items-center justify-between">
+            <div class="flex items-center gap-2">
+                <div class="w-8 h-8 rounded-full bg-blue-100 dark:bg-blue-900/50 flex items-center justify-center">
+                    <span class="material-symbols-outlined text-primary text-[18px]">smart_toy</span>
+                </div>
+                <div>
+                    <h2 class="font-headline-md text-[16px] text-slate-900 dark:text-white font-semibold">AI Interviewer</h2>
+                    <p class="text-[10px] text-slate-400">Powered by OpenRouter</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-1.5 text-[11px] text-green-600 dark:text-green-400 font-semibold">
+                <span class="w-1.5 h-1.5 rounded-full bg-green-500 animate-pulse inline-block"></span>
+                Active
+                <span id="voice-engine-badge" class="ml-2 text-[10px] text-slate-400 dark:text-slate-500 font-normal"></span>
+            </div>
+        </div>
+
+        <!-- Message History -->
+        <div id="chat-messages" class="flex-grow overflow-y-auto px-4 py-5 space-y-5 message-scroll bg-slate-50 dark:bg-slate-950 transition-colors duration-300">
+
+            <!-- Welcome message (static) -->
+            <div class="flex flex-col gap-1.5 max-w-[92%] msg-animate">
+                <div class="flex items-center gap-2 mb-0.5">
+                    <div class="w-5 h-5 rounded-full bg-blue-100 dark:bg-blue-900/50 flex items-center justify-center">
+                        <span class="material-symbols-outlined text-primary text-[12px]">auto_awesome</span>
+                    </div>
+                    <span class="text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-tight">AI Interviewer</span>
+                </div>
+                <div class="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 p-3.5 rounded-xl rounded-tl-none shadow-sm">
+                    <p id="welcome-text" class="text-body-sm text-slate-700 dark:text-slate-300 leading-relaxed text-sm">
+                        Loading your profile... Please wait while I prepare questions based on your resume.
+                    </p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Typing indicator (hidden) -->
+        <div id="typing-indicator" class="hidden px-4 py-2 bg-slate-50 dark:bg-slate-950">
+            <div class="flex items-center gap-2">
+                <div class="w-5 h-5 rounded-full bg-blue-100 dark:bg-blue-900 flex items-center justify-center">
+                    <span class="material-symbols-outlined text-primary text-[12px]">auto_awesome</span>
+                </div>
+                <div class="flex gap-1">
+                    <div class="dot"></div><div class="dot"></div><div class="dot"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Input Field -->
+        <div class="p-3 border-t border-slate-100 dark:border-slate-700 bg-white dark:bg-slate-900 transition-colors duration-300">
+
+            <!-- TTS status banner -->
+            <div id="tts-banner" style="display:none" class="mb-2 text-center text-[11px] bg-orange-50 dark:bg-orange-900/20 text-orange-600 dark:text-orange-400 border border-orange-200 dark:border-orange-800 rounded-lg px-3 py-1.5 font-medium cursor-pointer" onclick="userInteracted=true;_playPending();this.style.display='none'"></div>
+
+            <!-- TTS Speaking Indicator -->
+            <div id="tts-indicator" class="items-center gap-2 px-1 pb-2 text-blue-500 dark:text-blue-400">
+                <div class="flex items-center gap-1">
+                    <div class="wave-bar h-3"></div><div class="wave-bar h-5"></div><div class="wave-bar h-3"></div><div class="wave-bar h-4"></div>
+                </div>
+                <span class="text-[11px] font-medium">AI is speaking...</span>
+                <button onclick="stopTTS()" class="ml-auto text-[11px] text-red-500 hover:underline">Stop</button>
+            </div>
+
+            <div class="relative flex items-center">
+                <!-- Voice Input (ElevenLabs STT) -->
+                <button id="voice-record-btn" onclick="toggleVoiceInput()"
+                    title="Click to speak your answer (ElevenLabs STT)"
+                    class="mr-2 w-9 h-9 flex items-center justify-center bg-slate-100 dark:bg-slate-700 hover:bg-red-50 dark:hover:bg-red-900/30 rounded-xl border border-slate-200 dark:border-slate-600 transition-all flex-shrink-0">
+                    <span id="voice-record-icon" class="material-symbols-outlined text-slate-500 dark:text-slate-400 text-[18px]">mic</span>
+                </button>
+
+                <input id="chat-input"
+                    class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-600 rounded-xl px-4 py-3 pr-12 text-body-sm text-slate-900 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/10 transition-all text-sm"
+                    placeholder="Type your answer or speak with the mic..."
+                    type="text"/>
+                <button id="send-btn" onclick="sendMessage()" class="absolute right-2 p-2 text-primary hover:bg-primary/5 rounded-lg transition-colors">
+                    <span class="material-symbols-outlined text-[20px]">send</span>
+                </button>
+            </div>
+            <div class="mt-2 flex items-center justify-between">
+                <div class="flex gap-2">
+                    <button onclick="requestNextQuestion()" class="text-xs bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 border border-blue-200 dark:border-blue-800 px-2 py-1 rounded-lg hover:bg-blue-100 transition-colors font-medium">
+                        Next question &rarr;
+                    </button>
+                </div>
+                <span id="voice-status-label" class="text-[10px] text-slate-400 dark:text-slate-500 font-medium">🎤 Mic · Enter to send</span>
+            </div>
+        </div>
+    </aside>
+</div>
+</main>
+
+<!-- Ended Overlay -->
+<div id="ended-overlay" class="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-center justify-center">
+    <div class="bg-white dark:bg-slate-900 rounded-2xl p-8 max-w-md w-full mx-4 text-center shadow-2xl">
+        <div class="w-16 h-16 rounded-full bg-green-100 dark:bg-green-900/30 flex items-center justify-center mx-auto mb-4">
+            <span class="material-symbols-outlined text-green-600 dark:text-green-400 text-3xl">check_circle</span>
+        </div>
+        <h2 class="text-xl font-bold text-slate-900 dark:text-white mb-2">Interview Complete!</h2>
+        <p class="text-slate-500 dark:text-slate-400 text-sm mb-6">Great job! Your performance has been recorded. Review the chat for feedback.</p>
+        <div class="flex gap-3">
+            <a href="index.html" class="flex-1 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 py-3 rounded-xl font-semibold text-sm hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors">Home</a>
+            <a href="companion_mode.html" class="flex-1 bg-primary text-white py-3 rounded-xl font-semibold text-sm hover:bg-primary-container transition-colors">Companion Mode</a>
+        </div>
+    </div>
+</div>
+
+<script>
+    const BACKEND = 'http://localhost:5000';
+    let sessionId    = localStorage.getItem('ca_session_id') || '';
+    let questionCount = 0;
+    let MAX_QUESTIONS = 10;
+    let isMicOn      = true;
+    let isCamOn      = true;
+    let mediaStream  = null;
+    let timerInterval = null;
+    let elapsed      = 0;
+
+    // ── Voice I/O (ElevenLabs → Browser fallback) ────────────────────
+    let userInteracted = false;
+    let pendingTTSText = null;
+    let elevenLabsFailed = false;  // once 402/error, use browser TTS permanently
+
+    document.addEventListener('click',   () => { userInteracted = true; _playPending(); });
+    document.addEventListener('keydown', () => { userInteracted = true; _playPending(); });
+
+    function _playPending() {
+        if (pendingTTSText) { const t = pendingTTSText; pendingTTSText = null; speakText(t); }
+    }
+
+    // ── Browser Web Speech API fallback (free, no API key needed) ────
+    function speakWithBrowser(text) {
+        if (!('speechSynthesis' in window)) {
+            showTTSBanner('⚠️ Browser does not support speech synthesis');
+            return;
+        }
+        window.speechSynthesis.cancel(); // stop any current speech
+        const utter = new SpeechSynthesisUtterance(text);
+        utter.rate  = 0.95;
+        utter.pitch = 1.0;
+        utter.volume = 1.0;
+        // Pick a natural-sounding voice if available
+        const voices = window.speechSynthesis.getVoices();
+        const preferred = voices.find(v => v.lang.startsWith('en') && v.localService === false)
+                       || voices.find(v => v.lang.startsWith('en'))
+                       || voices[0];
+        if (preferred) utter.voice = preferred;
+        utter.onstart = () => {
+            document.getElementById('tts-indicator').classList.add('speaking');
+            setVoiceEngineBadge('🔊 Browser Voice');
+        };
+        utter.onend   = () => document.getElementById('tts-indicator').classList.remove('speaking');
+        utter.onerror = (e) => {
+            document.getElementById('tts-indicator').classList.remove('speaking');
+            console.warn('Browser TTS error:', e);
+        };
+        window.speechSynthesis.speak(utter);
+    }
+
+    // ── Main speakText: tries ElevenLabs, falls back to browser ──────
+    let currentAudio = null;
+    async function speakText(text) {
+        if (!text) return;
+
+        if (!userInteracted) {
+            pendingTTSText = text;
+            showTTSBanner('🔊 Click anywhere to enable AI voice');
+            return;
+        }
+
+        // If ElevenLabs already failed this session, go straight to browser
+        if (elevenLabsFailed) { speakWithBrowser(text); return; }
+
+        stopTTS();
+        try {
+            const resp = await fetch(`${BACKEND}/api/tts`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ text, mode: 'interview' }),
+            });
+
+            if (resp.status === 402) {
+                // Quota exceeded — switch to browser TTS permanently
+                elevenLabsFailed = true;
+                showTTSBanner('ℹ️ ElevenLabs quota reached — using browser voice');
+                setVoiceEngineBadge('🔊 Browser Voice (free)');
+                speakWithBrowser(text);
+                return;
+            }
+
+            if (!resp.ok) {
+                const err = await resp.json().catch(() => ({}));
+                console.warn('TTS error:', err);
+                elevenLabsFailed = true;
+                speakWithBrowser(text);
+                return;
+            }
+
+            const blob = await resp.blob();
+            const url  = URL.createObjectURL(blob);
+            currentAudio = new Audio(url);
+            document.getElementById('tts-indicator').classList.add('speaking');
+            setVoiceEngineBadge('🎙️ ElevenLabs');
+            currentAudio.play().catch(e => {
+                pendingTTSText = text;
+                showTTSBanner('🔊 Click anywhere to hear AI voice');
+                document.getElementById('tts-indicator').classList.remove('speaking');
+            });
+            currentAudio.onended = () => {
+                document.getElementById('tts-indicator').classList.remove('speaking');
+                URL.revokeObjectURL(url);
+            };
+        } catch(e) {
+            console.error('TTS fetch error:', e);
+            elevenLabsFailed = true;
+            speakWithBrowser(text);
+        }
+    }
+
+    function stopTTS() {
+        if (currentAudio) { currentAudio.pause(); currentAudio = null; }
+        if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+        document.getElementById('tts-indicator').classList.remove('speaking');
+    }
+
+    function setVoiceEngineBadge(label) {
+        const el = document.getElementById('voice-engine-badge');
+        if (el) el.textContent = label;
+    }
+
+    let _bannerTimer = null;
+    function showTTSBanner(msg) {
+        const el = document.getElementById('tts-banner');
+        if (!el) return;
+        el.textContent = msg;
+        el.style.display = 'block';
+        clearTimeout(_bannerTimer);
+        _bannerTimer = setTimeout(() => { el.style.display = 'none'; }, 5000);
+    }
+
+    // STT: Microphone → ElevenLabs → text in chat input
+    let mediaRecorder = null;
+    let audioChunks   = [];
+    let isRecording   = false;
+
+    async function toggleVoiceInput() {
+        if (isRecording) {
+            stopRecording();
+        } else {
+            await startRecording();
+        }
+    }
+
+    async function startRecording() {
+        try {
+            const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+            audioChunks  = [];
+            mediaRecorder = new MediaRecorder(stream, { mimeType: 'audio/webm' });
+            mediaRecorder.ondataavailable = e => { if (e.data.size > 0) audioChunks.push(e.data); };
+            mediaRecorder.onstop = async () => {
+                stream.getTracks().forEach(t => t.stop());
+                const blob = new Blob(audioChunks, { type: 'audio/webm' });
+                await transcribeAudio(blob);
+            };
+            mediaRecorder.start();
+            isRecording = true;
+            document.getElementById('voice-record-btn').classList.add('recording');
+            document.getElementById('voice-record-icon').textContent = 'stop_circle';
+            document.getElementById('voice-status-label').textContent = '🔴 Recording... click to stop';
+        } catch(err) {
+            alert('Microphone access denied or not available.');
+        }
+    }
+
+    function stopRecording() {
+        if (mediaRecorder && mediaRecorder.state !== 'inactive') mediaRecorder.stop();
+        isRecording = false;
+        document.getElementById('voice-record-btn').classList.remove('recording');
+        document.getElementById('voice-record-icon').textContent = 'mic';
+        document.getElementById('voice-status-label').textContent = '⏳ Transcribing...';
+    }
+
+    async function transcribeAudio(blob) {
+        try {
+            const formData = new FormData();
+            formData.append('audio', blob, 'recording.webm');
+            const resp = await fetch(`${BACKEND}/api/stt`, { method: 'POST', body: formData });
+            if (!resp.ok) { document.getElementById('voice-status-label').textContent = '⚠️ STT unavailable'; return; }
+            const data = await resp.json();
+            if (data.text) {
+                document.getElementById('chat-input').value = data.text;
+                document.getElementById('voice-status-label').textContent = '✅ Transcribed — press Enter or Send';
+                // Auto-send after transcription
+                sendMessage();
+            } else {
+                document.getElementById('voice-status-label').textContent = '⚠️ Could not transcribe. Try again.';
+            }
+        } catch(e) {
+            document.getElementById('voice-status-label').textContent = '⚠️ STT error';
+            console.error(e);
+        } finally {
+            setTimeout(() => {
+                document.getElementById('voice-status-label').textContent = '🎤 Mic · Enter to send';
+            }, 3000);
+        }
+    }
+
+    // ── Theme ─────────────────────────────────────────────────────
+    const themeToggle = document.getElementById('theme-toggle');
+    const themeIcon   = document.getElementById('theme-icon');
+    const html        = document.documentElement;
+    function applyTheme(dark) {
+        dark ? html.classList.add('dark') : html.classList.remove('dark');
+        themeIcon.textContent = dark ? 'dark_mode' : 'light_mode';
+    }
+    const stored = localStorage.getItem('app-theme');
+    applyTheme(stored === 'dark' || (!stored && window.matchMedia('(prefers-color-scheme:dark)').matches));
+    themeToggle.addEventListener('click', () => {
+        const dark = !html.classList.contains('dark');
+        localStorage.setItem('app-theme', dark ? 'dark' : 'light');
+        applyTheme(dark);
+    });
+
+    // ── Timer ─────────────────────────────────────────────────────
+    function startTimer() {
+        timerInterval = setInterval(() => {
+            elapsed++;
+            const m = String(Math.floor(elapsed/60)).padStart(2,'0');
+            const s = String(elapsed % 60).padStart(2,'0');
+            document.getElementById('timer').textContent = `${m}:${s}`;
+        }, 1000);
+    }
+
+    // ── Camera ────────────────────────────────────────────────────
+    async function startCamera() {
+        try {
+            mediaStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+            const video = document.getElementById('camera-feed');
+            video.srcObject = mediaStream;
+            document.getElementById('no-camera').style.display = 'none';
+            video.style.display = 'block';
+            startTimer();
+            updateAIInsight('Camera active — AI monitoring enabled');
+        } catch(err) {
+            document.getElementById('no-camera').querySelector('p').textContent = 'Camera access denied. Using text-only mode.';
+            startTimer();
+        }
+    }
+
+    function toggleMic() {
+        isMicOn = !isMicOn;
+        if (mediaStream) {
+            mediaStream.getAudioTracks().forEach(t => t.enabled = isMicOn);
+        }
+        document.getElementById('mic-icon').textContent = isMicOn ? 'mic' : 'mic_off';
+        const btn = document.getElementById('mic-btn');
+        if (isMicOn) { btn.classList.remove('mic-active', 'bg-red-500/20'); }
+        else          { btn.classList.add('mic-active', 'bg-red-500/20'); }
+    }
+
+    function toggleCamera() {
+        isCamOn = !isCamOn;
+        if (mediaStream) {
+            mediaStream.getVideoTracks().forEach(t => t.enabled = isCamOn);
+        }
+        document.getElementById('cam-icon').textContent = isCamOn ? 'videocam' : 'videocam_off';
+    }
+
+    function updateAIInsight(text) {
+        const chip = document.getElementById('ai-insight-chip');
+        document.getElementById('ai-insight-text').textContent = text;
+        chip.classList.remove('hidden');
+        chip.classList.add('flex');
+        setTimeout(() => chip.classList.add('hidden'), 5000);
+    }
+
+    // ── CV Monitor ────────────────────────────────────────────────
+    function startCVMonitor() {
+        const btn = document.getElementById('cv-btn');
+        btn.textContent = 'Starting...';
+        btn.disabled = true;
+        fetch(`${BACKEND}/api/interview/start`, { method: 'POST' })
+            .then(r => r.json())
+            .then(d => {
+                btn.textContent = d.error ? 'CV Monitor Error' : '🟢 CV Monitor Active';
+                if (!d.error) updateAIInsight('Fraud detection active — look at the camera!');
+            })
+            .catch(() => { btn.textContent = '⚠️ CV Monitor Failed'; })
+            .finally(() => { btn.disabled = false; });
+    }
+
+    // ── Chat ──────────────────────────────────────────────────────
+    function appendMessage(text, role) {
+        const container = document.getElementById('chat-messages');
+        const isAI = role === 'ai';
+
+        const wrapper = document.createElement('div');
+        wrapper.className = `flex flex-col gap-1.5 max-w-[92%] msg-animate ${isAI ? '' : 'ml-auto items-end'}`;
+
+        if (isAI) {
+            const msgId = 'msg-' + Date.now();
+            // Store text on element so replay button can access it
+            wrapper.dataset.ttsText = text;
+            wrapper.innerHTML = `
+            <div class="flex items-center gap-2 mb-0.5">
+                <div class="w-5 h-5 rounded-full bg-blue-100 dark:bg-blue-900/50 flex items-center justify-center">
+                    <span class="material-symbols-outlined text-primary text-[12px]">auto_awesome</span>
+                </div>
+                <span class="text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-tight">AI Interviewer</span>
+                <button title="Replay voice" onclick="speakText(this.closest('[data-tts-text]').dataset.ttsText)" class="ml-auto p-0.5 rounded hover:bg-blue-50 dark:hover:bg-blue-900/30 text-blue-400 hover:text-blue-600 transition-colors" style="flex-shrink:0">
+                    <span class="material-symbols-outlined text-[15px]">volume_up</span>
+                </button>
+            </div>
+            <div class="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 p-3.5 rounded-xl rounded-tl-none shadow-sm">
+                <p class="text-body-sm text-slate-700 dark:text-slate-300 leading-relaxed text-sm">${escapeHtml(text)}</p>
+            </div>`;
+        } else {
+            wrapper.innerHTML = `
+            <div class="flex items-center gap-2 mb-0.5 justify-end">
+                <span class="text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-tight">You</span>
+            </div>
+            <div class="bg-primary text-white p-3.5 rounded-xl rounded-tr-none shadow-sm">
+                <p class="text-sm leading-relaxed">${escapeHtml(text)}</p>
+            </div>`;
+        }
+
+        container.appendChild(wrapper);
+        container.scrollTop = container.scrollHeight;
+
+        // Update question counter
+        if (isAI) {
+            questionCount++;
+            const pct = Math.min((questionCount / MAX_QUESTIONS) * 100, 100);
+            document.getElementById('q-progress-fill').style.width = pct + '%';
+            document.getElementById('q-count').textContent = `${questionCount} / ${MAX_QUESTIONS} questions`;
+        }
+    }
+
+    function escapeHtml(text) {
+        return text.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+    }
+
+    function showTyping(show) {
+        document.getElementById('typing-indicator').classList.toggle('hidden', !show);
+    }
+
+    async function sendMessage() {
+        const input = document.getElementById('chat-input');
+        const text  = input.value.trim();
+        if (!text) return;
+
+        appendMessage(text, 'user');
+        input.value = '';
+        showTyping(true);
+        document.getElementById('send-btn').disabled = true;
+
+        try {
+            const resp = await fetch(`${BACKEND}/api/interview/chat`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ session_id: sessionId, message: text }),
+            });
+            const data = await resp.json();
+            showTyping(false);
+            if (data.reply) {
+                appendMessage(data.reply, 'ai');
+                updateAIInsight('Question delivered');
+                // 🔊 Auto-speak AI reply via ElevenLabs TTS
+                speakText(data.reply);
+            }
+        } catch(err) {
+            showTyping(false);
+            appendMessage('Connection error. Please check the backend is running.', 'ai');
+        } finally {
+            document.getElementById('send-btn').disabled = false;
+        }
+    }
+
+    async function requestNextQuestion() {
+        showTyping(true);
+        document.getElementById('send-btn').disabled = true;
+        try {
+            const resp = await fetch(`${BACKEND}/api/interview/chat`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ session_id: sessionId, message: 'Please ask me the next interview question.' }),
+            });
+            const data = await resp.json();
+            showTyping(false);
+            if (data.reply) {
+                appendMessage(data.reply, 'ai');
+                // 🔊 Auto-speak AI question via ElevenLabs TTS
+                speakText(data.reply);
+            }
+        } catch(err) {
+            showTyping(false);
+            appendMessage('Connection error.', 'ai');
+        } finally {
+            document.getElementById('send-btn').disabled = false;
+        }
+    }
+
+    // ── End Interview ─────────────────────────────────────────────
+    function endInterview() {
+        clearInterval(timerInterval);
+        if (mediaStream) { mediaStream.getTracks().forEach(t => t.stop()); }
+        document.getElementById('ended-overlay').classList.add('show');
+        document.getElementById('live-dot').classList.remove('animate-pulse');
+        document.getElementById('live-label').textContent = 'SESSION ENDED';
+    }
+
+    // ── Init ──────────────────────────────────────────────────────
+    async function init() {
+        // Auto-start camera
+        await startCamera();
+
+        // Load session
+        if (sessionId) {
+            try {
+                const resp = await fetch(`${BACKEND}/api/session/${sessionId}`);
+                if (resp.ok) {
+                    const data = await resp.json();
+                    const skills = data.skills || [];
+                    const info = document.getElementById('session-info');
+                    info.classList.remove('hidden');
+                    info.classList.add('flex');
+                    document.getElementById('session-skills-count').textContent =
+                        `${skills.length} skills loaded`;
+
+                    // Update welcome message
+                    document.getElementById('welcome-text').textContent =
+                        `Hello! I've analyzed your resume and found skills in: ${skills.slice(0,5).join(', ')}${skills.length > 5 ? '...' : ''}. Let's begin your mock interview. I'll ask you ${MAX_QUESTIONS} questions tailored to your background. Ready to start?`;
+
+                    // Auto-start first question after 1s
+                    setTimeout(requestNextQuestion, 1500);
+                } else {
+                    noSessionFallback();
+                }
+            } catch(e) {
+                noSessionFallback();
+            }
+        } else {
+            noSessionFallback();
+        }
+    }
+
+    function noSessionFallback() {
+        document.getElementById('welcome-text').textContent =
+            'No profile loaded. Please go back to the home page and analyze your profile first for personalized questions. For now, I\'ll conduct a general software engineering interview.';
+        setTimeout(requestNextQuestion, 1500);
+    }
+
+    // Enter key sends message
+    document.getElementById('chat-input').addEventListener('keydown', e => {
+        if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(); }
+    });
+
+    // Start on load
+    window.addEventListener('load', init);
+</script>
+</body></html>

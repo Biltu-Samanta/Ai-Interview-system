@@ -1,0 +1,1386 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>CareerCompanion – Developer Dashboard</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500;600&family=DM+Mono:wght@400;500&family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet"/>
+<style>
+:root {
+  --bg: #080c18;
+  --surface: #0f1628;
+  --surface2: #161e32;
+  --surface3: #1c2540;
+  --border: rgba(255,255,255,0.06);
+  --border2: rgba(255,255,255,0.1);
+  --text: #e8eeff;
+  --text2: #8a94b8;
+  --text3: #4e5878;
+  --accent: #4f8eff;
+  --accent2: #00d4aa;
+  --accent3: #b06fff;
+  --accent4: #ff6b6b;
+  --accent-glow: rgba(79,142,255,0.15);
+  --accent2-glow: rgba(0,212,170,0.12);
+  --card-bg: rgba(15,22,40,0.8);
+  --sidebar-w: 240px;
+}
+[data-theme="light"] {
+  --bg: #f4f6fd;
+  --surface: #ffffff;
+  --surface2: #f0f3fc;
+  --surface3: #e8ecf8;
+  --border: rgba(0,0,0,0.06);
+  --border2: rgba(0,0,0,0.1);
+  --text: #0d1433;
+  --text2: #4a5180;
+  --text3: #9aa0c0;
+  --accent: #2563eb;
+  --accent2: #059669;
+  --accent3: #7c3aed;
+  --accent4: #dc2626;
+  --accent-glow: rgba(37,99,235,0.1);
+  --accent2-glow: rgba(5,150,105,0.08);
+  --card-bg: rgba(255,255,255,0.9);
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html { scroll-behavior: smooth; }
+body {
+  font-family: 'DM Sans', sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  transition: background 0.3s, color 0.3s;
+  font-size: 14px;
+}
+
+/* Noise texture overlay */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.03'/%3E%3C/svg%3E");
+  opacity: 0.4;
+}
+
+/* Ambient background glow (dark only) */
+[data-theme="dark"] body::after {
+  content: '';
+  position: fixed;
+  width: 600px; height: 600px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(79,142,255,0.05) 0%, transparent 70%);
+  top: -200px; right: -200px;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.material-symbols-outlined {
+  font-variation-settings: 'FILL' 0, 'wght' 300, 'GRAD' 0, 'opsz' 20;
+  font-size: 18px;
+  vertical-align: middle;
+}
+
+/* ── SIDEBAR ── */
+#sidebar {
+  position: fixed;
+  left: 0; top: 0;
+  width: var(--sidebar-w);
+  height: 100vh;
+  background: var(--surface);
+  border-right: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  z-index: 50;
+  transform: translateX(-100%);
+  transition: transform 0.3s cubic-bezier(0.4,0,0.2,1);
+  overflow-y: auto;
+}
+#sidebar.open, @media (min-width:768px) { transform: translateX(0); }
+@media (min-width:768px) { #sidebar { transform: translateX(0); } }
+
+.sidebar-logo {
+  padding: 20px 20px 16px;
+  border-bottom: 1px solid var(--border);
+}
+.sidebar-logo h1 {
+  font-family: 'Syne', sans-serif;
+  font-weight: 800;
+  font-size: 16px;
+  color: var(--text);
+  letter-spacing: -0.3px;
+}
+.sidebar-logo p {
+  font-size: 11px;
+  color: var(--text3);
+  margin-top: 3px;
+  font-weight: 400;
+}
+.logo-dot {
+  width: 8px; height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+  display: inline-block;
+  margin-right: 6px;
+  box-shadow: 0 0 8px var(--accent);
+}
+
+nav { padding: 12px 8px; flex: 1; }
+.nav-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+  border-radius: 8px;
+  cursor: pointer;
+  text-decoration: none;
+  color: var(--text2);
+  font-size: 13px;
+  font-weight: 500;
+  transition: all 0.2s;
+  margin-bottom: 1px;
+  white-space: nowrap;
+}
+.nav-item:hover { background: var(--surface2); color: var(--text); }
+.nav-item.active {
+  background: var(--accent-glow);
+  color: var(--accent);
+  border: 1px solid rgba(79,142,255,0.2);
+}
+.nav-item .material-symbols-outlined { font-size: 17px; opacity: 0.8; }
+
+.sidebar-footer {
+  padding: 16px 8px;
+  border-top: 1px solid var(--border);
+}
+.sidebar-footer a {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--text3);
+  text-decoration: none;
+  padding: 8px 12px;
+  border-radius: 8px;
+  transition: all 0.2s;
+}
+.sidebar-footer a:hover { color: var(--accent4); background: rgba(255,107,107,0.06); }
+
+/* ── TOPBAR ── */
+header {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  height: 56px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 20px;
+  backdrop-filter: blur(12px);
+}
+[data-theme="dark"] header { background: rgba(15,22,40,0.9); }
+
+.topbar-left { display: flex; align-items: center; gap: 12px; }
+.topbar-brand {
+  font-family: 'Syne', sans-serif;
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--accent);
+  letter-spacing: -0.3px;
+}
+.status-badge {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  padding: 4px 10px;
+  border-radius: 20px;
+  font-weight: 500;
+}
+.status-badge.loading {
+  background: rgba(79,142,255,0.1);
+  color: var(--accent);
+  border: 1px solid rgba(79,142,255,0.2);
+}
+.status-badge.success {
+  background: rgba(0,212,170,0.1);
+  color: var(--accent2);
+  border: 1px solid rgba(0,212,170,0.2);
+}
+.status-badge.success .pulse {
+  width: 6px; height: 6px;
+  border-radius: 50%;
+  background: var(--accent2);
+  animation: pulse-anim 2s infinite;
+}
+
+/* ── MAIN LAYOUT ── */
+main { margin-left: 0; }
+@media (min-width: 768px) { main { margin-left: var(--sidebar-w); } }
+
+.content { padding: 24px 20px; max-width: 1200px; margin: 0 auto; position: relative; z-index: 1; }
+
+/* ── CARDS ── */
+.card {
+  background: var(--card-bg);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  backdrop-filter: blur(8px);
+  transition: border-color 0.2s;
+}
+.card:hover { border-color: var(--border2); }
+
+.section-label {
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: var(--text3);
+  margin-bottom: 16px;
+}
+
+/* ── SCORE CARDS ── */
+.score-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+@media (max-width: 640px) { .score-grid { grid-template-columns: repeat(2, 1fr); } }
+
+.score-card {
+  background: var(--card-bg);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  backdrop-filter: blur(8px);
+  animation: fadeUp 0.5s ease both;
+}
+.score-card:nth-child(1) { animation-delay: 0s; }
+.score-card:nth-child(2) { animation-delay: 0.08s; }
+.score-card:nth-child(3) { animation-delay: 0.16s; }
+.score-card:nth-child(4) { animation-delay: 0.24s; }
+
+.score-label { font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.1em; color: var(--text3); }
+.score-value { font-family: 'DM Mono', monospace; font-size: 22px; font-weight: 500; }
+.score-sub { font-size: 11px; color: var(--text3); }
+
+/* Ring */
+.ring-wrap { position: relative; width: 72px; height: 72px; }
+.ring-wrap svg { transform: rotate(-90deg); }
+.ring-bg { fill: none; stroke: var(--surface3); stroke-width: 7; }
+.ring-fg { fill: none; stroke: var(--accent); stroke-width: 7; stroke-dasharray: 188; stroke-dashoffset: 188; stroke-linecap: round; transition: stroke-dashoffset 1.2s cubic-bezier(0.4,0,0.2,1); }
+.ring-text { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-family: 'DM Mono', monospace; font-size: 13px; font-weight: 500; color: var(--text); }
+
+/* ── PERF SECTION ── */
+.perf-grid { display: grid; grid-template-columns: 7fr 5fr; gap: 14px; }
+@media (max-width: 900px) { .perf-grid { grid-template-columns: 1fr; } }
+
+.card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 16px;
+}
+.card-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-family: 'Syne', sans-serif;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text);
+}
+.card-badge {
+  font-size: 10px;
+  color: var(--text3);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.stats-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 16px; }
+.stat-chip {
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 10px;
+  text-align: center;
+}
+.stat-chip .val { font-family: 'DM Mono', monospace; font-size: 18px; font-weight: 500; color: var(--text); }
+.stat-chip .lbl { font-size: 9px; text-transform: uppercase; letter-spacing: 0.1em; color: var(--text3); margin-top: 3px; }
+
+/* Events */
+.events-list { display: flex; flex-direction: column; gap: 6px; }
+.event-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-size: 11px;
+  color: var(--text2);
+}
+.event-dot { width: 5px; height: 5px; border-radius: 50%; background: var(--accent); flex-shrink: 0; }
+
+/* Heatmap */
+.heatmap { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 8px; }
+.heatmap-cell { width: 10px; height: 10px; border-radius: 2px; }
+
+/* LeetCode donut area */
+.donut-wrap { position: relative; width: 160px; height: 160px; margin: 0 auto 16px; }
+.donut-center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: none; }
+.donut-total { font-family: 'DM Mono', monospace; font-size: 22px; font-weight: 500; color: var(--text); }
+.donut-sub { font-size: 10px; text-transform: uppercase; letter-spacing: 0.1em; color: var(--text3); }
+
+.lc-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+
+/* Ranking bar */
+.ranking-row { margin-top: 12px; }
+.ranking-label { display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 5px; }
+.bar-track { height: 4px; border-radius: 2px; background: var(--surface3); overflow: hidden; }
+.bar-fill { height: 100%; border-radius: 2px; background: var(--accent2); transition: width 1.2s cubic-bezier(0.4,0,0.2,1); }
+
+/* Acceptance chip */
+.accept-chip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 14px;
+  background: rgba(0,212,170,0.06);
+  border: 1px solid rgba(0,212,170,0.18);
+  border-radius: 10px;
+  margin-top: 12px;
+}
+.accept-chip .left { display: flex; align-items: center; gap: 10px; }
+.accept-chip .rate { font-family: 'DM Mono', monospace; font-size: 18px; font-weight: 500; color: var(--accent2); }
+
+/* ── AI INSIGHTS + RESUME ── */
+.insights-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+@media (max-width: 900px) { .insights-grid { grid-template-columns: 1fr; } }
+
+.highlight-card { border-left: 3px solid var(--accent); }
+.highlight-card2 { border-left: 3px solid var(--accent2); }
+
+.gap-block {
+  display: flex;
+  gap: 10px;
+  padding: 12px;
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  margin-bottom: 14px;
+}
+.gap-block p { font-size: 12px; color: var(--text2); line-height: 1.6; }
+
+.mini-label { font-size: 9px; text-transform: uppercase; letter-spacing: 0.12em; color: var(--text3); font-weight: 600; margin-bottom: 8px; }
+
+.item-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-size: 12px;
+  color: var(--text);
+  margin-bottom: 5px;
+}
+.item-row .material-symbols-outlined { font-size: 14px; flex-shrink: 0; }
+
+.roadmap-box {
+  padding: 12px;
+  border-radius: 10px;
+  margin-bottom: 8px;
+}
+.roadmap-box .rw-label { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: 4px; }
+.roadmap-box p { font-size: 12px; line-height: 1.6; }
+.roadmap-box.w1 { background: rgba(79,142,255,0.06); border: 1px solid rgba(79,142,255,0.15); }
+.roadmap-box.w1 .rw-label { color: var(--accent); }
+.roadmap-box.w2 { background: rgba(0,212,170,0.05); border: 1px solid rgba(0,212,170,0.15); }
+.roadmap-box.w2 .rw-label { color: var(--accent2); }
+.roadmap-box.proj { background: rgba(176,111,255,0.06); border: 1px solid rgba(176,111,255,0.15); }
+.roadmap-box.proj .rw-label { color: var(--accent3); }
+
+/* Resume score */
+.opt-bar-wrap { display: flex; gap: 12px; align-items: center; padding: 14px; background: rgba(0,212,170,0.06); border: 1px solid rgba(0,212,170,0.18); border-radius: 12px; margin-bottom: 14px; }
+.opt-bar-score { font-family: 'DM Mono', monospace; font-size: 26px; font-weight: 500; color: var(--accent2); flex-shrink: 0; }
+.opt-bar-track { flex: 1; }
+.opt-bar-track .desc { font-size: 11px; color: var(--text2); margin-bottom: 6px; }
+
+/* Tags */
+.tags-wrap { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
+.tag {
+  font-size: 11px;
+  padding: 3px 10px;
+  border-radius: 20px;
+  background: rgba(79,142,255,0.1);
+  color: var(--accent);
+  border: 1px solid rgba(79,142,255,0.2);
+  font-weight: 500;
+}
+
+/* Chart wrap */
+.chart-wrap { height: 180px; }
+
+/* ── CHAT SECTION ── */
+.chat-card { overflow: hidden; }
+.chat-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 18px;
+  background: rgba(79,142,255,0.06);
+  border-bottom: 1px solid var(--border);
+}
+.ai-avatar {
+  width: 32px; height: 32px;
+  border-radius: 50%;
+  background: rgba(79,142,255,0.15);
+  display: flex; align-items: center; justify-content: center;
+  flex-shrink: 0;
+}
+.chat-title { font-family: 'Syne', sans-serif; font-size: 13px; font-weight: 700; color: var(--text); }
+.chat-sub { font-size: 10px; color: var(--text3); }
+.active-pill {
+  margin-left: auto;
+  display: flex; align-items: center; gap: 5px;
+  font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em;
+  color: var(--accent2);
+}
+.active-pill span { width: 5px; height: 5px; border-radius: 50%; background: var(--accent2); animation: pulse-anim 2s infinite; }
+
+#chat-messages {
+  height: 280px;
+  overflow-y: auto;
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  background: var(--surface);
+}
+[data-theme="dark"] #chat-messages { background: rgba(8,12,24,0.6); }
+#chat-messages::-webkit-scrollbar { width: 3px; }
+#chat-messages::-webkit-scrollbar-thumb { background: var(--surface3); border-radius: 10px; }
+
+.msg-row { display: flex; gap: 10px; align-items: flex-start; }
+.msg-row.user { flex-direction: row-reverse; }
+.msg-avatar { width: 26px; height: 26px; border-radius: 50%; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.msg-avatar.ai { background: rgba(79,142,255,0.15); }
+.msg-avatar.user { background: rgba(79,142,255,0.3); }
+.bubble {
+  max-width: 72%;
+  font-size: 12px;
+  line-height: 1.65;
+  padding: 10px 13px;
+  border-radius: 12px;
+}
+.bubble.ai { background: var(--surface2); border: 1px solid var(--border); color: var(--text); border-radius: 4px 12px 12px 12px; }
+.bubble.user { background: var(--accent); color: #fff; border-radius: 12px 4px 12px 12px; }
+.replay-btn { display: flex; align-items: center; gap: 4px; font-size: 10px; color: var(--text3); cursor: pointer; margin-top: 4px; transition: color 0.2s; background: none; border: none; }
+.replay-btn:hover { color: var(--accent); }
+.replay-btn .material-symbols-outlined { font-size: 13px; }
+
+/* Typing dots */
+.typing-dots { display: flex; gap: 4px; align-items: center; padding: 2px 0; }
+.dot { width: 5px; height: 5px; border-radius: 50%; background: var(--accent); animation: blink-dot 1.2s infinite; }
+.dot:nth-child(2) { animation-delay: 0.2s; }
+.dot:nth-child(3) { animation-delay: 0.4s; }
+
+/* Quick prompts */
+.quick-row {
+  display: flex; gap: 6px; overflow-x: auto; padding: 10px 16px;
+  border-top: 1px solid var(--border);
+  background: var(--surface2);
+}
+.quick-row::-webkit-scrollbar { display: none; }
+.qp {
+  flex-shrink: 0; font-size: 11px; font-weight: 500;
+  padding: 5px 12px; border-radius: 20px; cursor: pointer;
+  border: 1px solid var(--border2); background: none; color: var(--text2);
+  transition: all 0.2s;
+  white-space: nowrap;
+}
+.qp:hover { background: var(--accent); color: #fff; border-color: var(--accent); }
+.qp.a { color: var(--accent); border-color: rgba(79,142,255,0.3); background: rgba(79,142,255,0.07); }
+.qp.b { color: var(--accent2); border-color: rgba(0,212,170,0.3); background: rgba(0,212,170,0.06); }
+.qp.c { color: var(--accent3); border-color: rgba(176,111,255,0.3); background: rgba(176,111,255,0.07); }
+
+/* Chat input */
+.chat-input-wrap {
+  padding: 14px 18px;
+  background: var(--surface);
+  border-top: 1px solid var(--border);
+}
+.input-row { display: flex; align-items: center; gap: 8px; }
+.chat-input-field {
+  flex: 1;
+  background: var(--surface2);
+  border: 1px solid var(--border2);
+  border-radius: 10px;
+  padding: 9px 14px;
+  font-family: 'DM Sans', sans-serif;
+  font-size: 13px;
+  color: var(--text);
+  outline: none;
+  transition: border-color 0.2s;
+}
+.chat-input-field::placeholder { color: var(--text3); }
+.chat-input-field:focus { border-color: var(--accent); }
+.icon-btn {
+  width: 36px; height: 36px;
+  border-radius: 10px;
+  border: 1px solid var(--border2);
+  background: var(--surface2);
+  color: var(--accent);
+  display: flex; align-items: center; justify-content: center;
+  cursor: pointer;
+  transition: all 0.2s;
+  flex-shrink: 0;
+}
+.icon-btn:hover { background: var(--accent); color: #fff; border-color: var(--accent); }
+.icon-btn.send { background: var(--accent); color: #fff; border-color: var(--accent); }
+.icon-btn.send:hover { opacity: 0.85; }
+.icon-btn.recording { background: rgba(255,107,107,0.15); border-color: rgba(255,107,107,0.4); color: var(--accent4); animation: pulse-anim 0.8s infinite; }
+
+/* TTS indicator */
+#comp-tts-indicator {
+  display: none; align-items: center; gap: 8px;
+  padding: 6px 0 10px; font-size: 11px; color: var(--accent);
+}
+#comp-tts-indicator.speaking { display: flex; }
+.wave-bar { width: 3px; border-radius: 2px; background: currentColor; animation: wave 0.8s ease-in-out infinite; }
+.wave-bar:nth-child(1) { height: 10px; }
+.wave-bar:nth-child(2) { height: 16px; animation-delay: 0.1s; }
+.wave-bar:nth-child(3) { height: 10px; animation-delay: 0.2s; }
+.wave-bar:nth-child(4) { height: 13px; animation-delay: 0.15s; }
+.stop-btn { margin-left: auto; font-size: 11px; color: var(--accent4); cursor: pointer; background: none; border: none; }
+.status-hint { text-align: center; font-size: 10px; color: var(--text3); margin-top: 8px; }
+
+/* Theme toggle */
+.theme-btn {
+  width: 34px; height: 34px;
+  border-radius: 8px;
+  border: 1px solid var(--border2);
+  background: none;
+  color: var(--text2);
+  display: flex; align-items: center; justify-content: center;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+.theme-btn:hover { background: var(--surface2); color: var(--text); }
+.menu-btn {
+  width: 34px; height: 34px;
+  border-radius: 8px; border: 1px solid var(--border2); background: none;
+  color: var(--text2); display: flex; align-items: center; justify-content: center;
+  cursor: pointer; transition: all 0.2s; display: none;
+}
+@media (max-width: 767px) { .menu-btn { display: flex; } }
+
+/* Overlay */
+#overlay {
+  display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5);
+  z-index: 40; backdrop-filter: blur(2px);
+}
+#overlay.open { display: block; }
+
+/* Skeleton */
+.skel { background: var(--surface3); border-radius: 6px; animation: shimmer 1.5s infinite; background-size: 200% 100%; }
+[data-theme="dark"] .skel { background: linear-gradient(90deg, #1c2540 25%, #232e4e 50%, #1c2540 75%); }
+[data-theme="light"] .skel { background: linear-gradient(90deg, #e8ecf8 25%, #d0d8f0 50%, #e8ecf8 75%); }
+
+/* Animations */
+@keyframes fadeUp { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes pulse-anim { 0%,100% { opacity: 1; } 50% { opacity: 0.4; } }
+@keyframes blink-dot { 0%,100% { opacity: 0.25; } 50% { opacity: 1; } }
+@keyframes wave { 0%,100% { transform: scaleY(1); } 50% { transform: scaleY(2); } }
+@keyframes shimmer { 0% { background-position: -200% 0; } 100% { background-position: 200% 0; } }
+
+.sec { margin-bottom: 24px; }
+.pt { scroll-margin-top: 72px; }
+
+/* Responsive tweaks */
+@media (max-width: 640px) {
+  .perf-grid, .insights-grid { grid-template-columns: 1fr; }
+  .content { padding: 16px 14px; }
+}
+</style>
+</head>
+<body>
+
+<!-- Sidebar overlay -->
+<div id="overlay" onclick="closeSidebar()"></div>
+
+<!-- Sidebar -->
+<aside id="sidebar">
+  <div class="sidebar-logo">
+    <h1><span class="logo-dot"></span>CareerCompanion</h1>
+    <p id="sidebar-username">Loading profile...</p>
+  </div>
+
+  <nav>
+    <a href="#section-dashboard" class="nav-item active" data-section="section-dashboard" onclick="closeSidebar()">
+      <span class="material-symbols-outlined">dashboard</span> Dashboard
+    </a>
+    <a href="#section-performance" class="nav-item" data-section="section-performance" onclick="closeSidebar()">
+      <span class="material-symbols-outlined">monitoring</span> Performance
+    </a>
+    <a href="#section-ai-insights" class="nav-item" data-section="section-ai-insights" onclick="closeSidebar()">
+      <span class="material-symbols-outlined">auto_awesome</span> AI Insights
+    </a>
+    <a href="#section-resume-lab" class="nav-item" data-section="section-resume-lab" onclick="closeSidebar()">
+      <span class="material-symbols-outlined">description</span> Resume Lab
+    </a>
+    <a href="#section-ai-chat" class="nav-item" data-section="section-ai-chat" onclick="closeSidebar()">
+      <span class="material-symbols-outlined">smart_toy</span> AI Mentor Chat
+    </a>
+  </nav>
+
+  <div class="sidebar-footer">
+    <a href="interview_mode.html">
+      <span class="material-symbols-outlined" style="font-size:15px">videocam</span>
+      Switch to Interview Mode
+    </a>
+  </div>
+</aside>
+
+<!-- Main -->
+<main>
+  <header>
+    <div class="topbar-left">
+      <button class="menu-btn" onclick="openSidebar()">
+        <span class="material-symbols-outlined">menu</span>
+      </button>
+      <span class="topbar-brand">CareerCompanion</span>
+      <div id="loading-badge" class="status-badge loading">
+        <div class="typing-dots" style="gap:3px"><div class="dot" style="width:4px;height:4px"></div><div class="dot" style="width:4px;height:4px"></div><div class="dot" style="width:4px;height:4px"></div></div>
+        Analyzing profile...
+      </div>
+      <div id="success-badge" class="status-badge success" style="display:none">
+        <div class="pulse"></div>
+        Profile loaded
+      </div>
+    </div>
+    <button class="theme-btn" onclick="toggleTheme()">
+      <span class="material-symbols-outlined" id="theme-icon">light_mode</span>
+    </button>
+  </header>
+
+  <div class="content">
+
+    <!-- DASHBOARD -->
+    <div id="section-dashboard" class="pt sec">
+      <p class="section-label">Dashboard Overview</p>
+      <div class="score-grid">
+        <div class="score-card">
+          <p class="score-label">Overall</p>
+          <div class="ring-wrap">
+            <svg viewBox="0 0 72 72" width="72" height="72">
+              <circle class="ring-bg" cx="36" cy="36" r="30"/>
+              <circle id="ring-overall" class="ring-fg" cx="36" cy="36" r="30"/>
+            </svg>
+            <div class="ring-text"><span id="score-overall">—</span></div>
+          </div>
+          <p class="score-sub">Score</p>
+        </div>
+        <div class="score-card">
+          <p class="score-label">GitHub</p>
+          <span id="score-github" class="score-value" style="color:var(--accent)">—</span>
+          <p class="score-sub">Activity</p>
+        </div>
+        <div class="score-card">
+          <p class="score-label">LeetCode</p>
+          <span id="score-leetcode" class="score-value" style="color:var(--accent3)">—</span>
+          <p class="score-sub">DSA Score</p>
+        </div>
+        <div class="score-card">
+          <p class="score-label">Resume</p>
+          <span id="score-resume" class="score-value" style="color:var(--accent2)">—</span>
+          <p class="score-sub">Opt. Score</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- PERFORMANCE -->
+    <div id="section-performance" class="pt sec">
+      <p class="section-label">Performance</p>
+      <div class="perf-grid">
+
+        <!-- GitHub -->
+        <div class="card" style="padding:18px">
+          <div class="card-header">
+            <div class="card-title">
+              <span class="material-symbols-outlined" style="color:var(--accent)">code</span>
+              GitHub Performance
+            </div>
+            <span id="github-username-badge" class="card-badge">Syncing...</span>
+          </div>
+
+          <div class="stats-row">
+            <div class="stat-chip">
+              <div id="gh-repos" class="val" style="color:var(--accent)">—</div>
+              <div class="lbl">Public Repos</div>
+            </div>
+            <div class="stat-chip">
+              <div id="gh-followers" class="val" style="color:var(--accent2)">—</div>
+              <div class="lbl">Followers</div>
+            </div>
+            <div class="stat-chip">
+              <div id="gh-activity" class="val" style="color:var(--accent3)">—</div>
+              <div class="lbl">Recent Events</div>
+            </div>
+          </div>
+
+          <p class="mini-label">Recent Activity</p>
+          <div id="github-events" class="events-list" style="margin-bottom:14px">
+            <div class="skel" style="height:32px;width:100%;margin-bottom:5px"></div>
+            <div class="skel" style="height:32px;width:90%;margin-bottom:5px"></div>
+            <div class="skel" style="height:32px;width:80%"></div>
+          </div>
+
+          <p class="mini-label">Contribution Heatmap</p>
+          <div id="heatmap" class="heatmap"></div>
+        </div>
+
+        <!-- LeetCode -->
+        <div class="card" style="padding:18px">
+          <div class="card-header">
+            <div class="card-title">
+              <span class="material-symbols-outlined" style="color:var(--accent2)">psychology</span>
+              LeetCode Proficiency
+            </div>
+          </div>
+
+          <div class="donut-wrap">
+            <canvas id="lc-donut-chart" width="160" height="160"></canvas>
+            <div class="donut-center">
+              <span id="lc-total" class="donut-total">—</span>
+              <span class="donut-sub">Solved</span>
+            </div>
+          </div>
+
+          <div class="lc-stats" style="margin-bottom:14px">
+            <div class="stat-chip">
+              <div id="lc-easy" class="val" style="color:var(--accent2);font-size:15px">—</div>
+              <div class="lbl">Easy</div>
+            </div>
+            <div class="stat-chip">
+              <div id="lc-medium" class="val" style="color:var(--accent3);font-size:15px">—</div>
+              <div class="lbl">Medium</div>
+            </div>
+            <div class="stat-chip">
+              <div id="lc-hard" class="val" style="color:var(--accent4);font-size:15px">—</div>
+              <div class="lbl">Hard</div>
+            </div>
+          </div>
+
+          <div class="ranking-row">
+            <div class="ranking-label">
+              <span style="color:var(--text2);font-size:12px">Global Ranking</span>
+              <span id="lc-ranking" style="color:var(--accent2);font-size:12px;font-weight:600">—</span>
+            </div>
+            <div class="bar-track">
+              <div id="lc-ranking-bar" class="bar-fill" style="width:0%"></div>
+            </div>
+          </div>
+
+          <div class="accept-chip">
+            <div class="left">
+              <span class="material-symbols-outlined" style="color:var(--accent2);font-size:16px">check_circle</span>
+              <div>
+                <p style="font-size:12px;font-weight:600;color:var(--text)">Acceptance Rate</p>
+                <p style="font-size:10px;color:var(--text3)">All submissions</p>
+              </div>
+            </div>
+            <span id="lc-acceptance" class="rate">—%</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- AI INSIGHTS + RESUME -->
+    <div class="insights-grid sec">
+
+      <!-- AI Insights -->
+      <div id="section-ai-insights" class="card highlight-card pt" style="padding:18px">
+        <div class="card-header">
+          <div class="card-title">
+            <span class="material-symbols-outlined" style="color:var(--accent)">auto_awesome</span>
+            AI Actionable Insights
+          </div>
+        </div>
+        <p style="font-size:11px;color:var(--text3);margin-bottom:12px">Computed from your GitHub, LeetCode &amp; Resume.</p>
+
+        <div class="gap-block">
+          <span class="material-symbols-outlined" style="color:var(--accent);font-size:16px;flex-shrink:0;margin-top:1px">lightbulb</span>
+          <div>
+            <p style="font-size:11px;font-weight:600;color:var(--text);margin-bottom:4px">Gap Analysis</p>
+            <p id="gap-analysis-text">Analyzing...</p>
+          </div>
+        </div>
+
+        <p class="mini-label">Strengths</p>
+        <div id="strengths-list">
+          <div class="skel" style="height:30px;margin-bottom:5px"></div>
+          <div class="skel" style="height:30px;width:85%;margin-bottom:12px"></div>
+        </div>
+
+        <p class="mini-label" style="margin-top:6px">Areas to Improve</p>
+        <div id="weaknesses-list">
+          <div class="skel" style="height:30px;margin-bottom:5px"></div>
+          <div class="skel" style="height:30px;width:80%;margin-bottom:12px"></div>
+        </div>
+
+        <p class="mini-label" style="margin-top:6px">4-Week Roadmap</p>
+        <div class="roadmap-box w1">
+          <p class="rw-label">Week 1–2</p>
+          <p id="roadmap-w1" style="color:var(--text2)">Loading...</p>
+        </div>
+        <div class="roadmap-box w2">
+          <p class="rw-label">Week 3–4</p>
+          <p id="roadmap-w2" style="color:var(--text2)">Loading...</p>
+        </div>
+        <div class="roadmap-box proj">
+          <p class="rw-label">Project Recommendation</p>
+          <p id="project-rec" style="color:var(--text2)">Loading...</p>
+        </div>
+      </div>
+
+      <!-- Resume Lab -->
+      <div id="section-resume-lab" class="card highlight-card2 pt" style="padding:18px">
+        <div class="card-header">
+          <div class="card-title">
+            <span class="material-symbols-outlined" style="color:var(--accent2)">description</span>
+            Resume Optimizer
+          </div>
+        </div>
+
+        <div class="opt-bar-wrap">
+          <div>
+            <p style="font-size:11px;font-weight:600;color:var(--text);margin-bottom:3px">Optimization Score</p>
+            <div class="opt-bar-track">
+              <p class="desc" id="resume-opt-desc">Analyzing resume...</p>
+              <div class="bar-track">
+                <div id="resume-opt-bar" class="bar-fill" style="width:0%;background:var(--accent2)"></div>
+              </div>
+            </div>
+          </div>
+          <span id="resume-opt-score" class="opt-bar-score">—</span>
+        </div>
+
+        <p class="mini-label">Detected Skills</p>
+        <div id="skills-tags" class="tags-wrap" style="margin-bottom:14px">
+          <div class="skel" style="height:22px;width:50px;border-radius:20px"></div>
+          <div class="skel" style="height:22px;width:70px;border-radius:20px"></div>
+          <div class="skel" style="height:22px;width:56px;border-radius:20px"></div>
+          <div class="skel" style="height:22px;width:80px;border-radius:20px"></div>
+        </div>
+
+        <p class="mini-label">Critical Improvements</p>
+        <div id="improvements-list" style="margin-bottom:14px">
+          <div class="skel" style="height:36px;margin-bottom:5px"></div>
+          <div class="skel" style="height:36px"></div>
+        </div>
+
+        <p class="mini-label">Already Optimized</p>
+        <div id="optimized-list" style="margin-bottom:14px">
+          <div class="skel" style="height:32px"></div>
+        </div>
+
+        <p class="mini-label">Skills Radar</p>
+        <div class="chart-wrap">
+          <canvas id="skills-radar-chart"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <!-- AI CHAT -->
+    <div id="section-ai-chat" class="pt sec">
+      <div class="card chat-card">
+        <div class="chat-header">
+          <div class="ai-avatar">
+            <span class="material-symbols-outlined" style="color:var(--accent);font-size:16px">bolt</span>
+          </div>
+          <div>
+            <p class="chat-title">AI Mentor Chat</p>
+            <p class="chat-sub">Powered by OpenRouter · Career Guidance</p>
+          </div>
+          <div class="active-pill">
+            <span></span> Active
+          </div>
+        </div>
+
+        <div id="chat-messages">
+          <div class="msg-row">
+            <div class="ai-avatar msg-avatar">
+              <span class="material-symbols-outlined" style="color:var(--accent);font-size:13px">bolt</span>
+            </div>
+            <div>
+              <div class="bubble ai" id="mentor-welcome">Loading your profile data to personalize mentorship...</div>
+            </div>
+          </div>
+        </div>
+
+        <div id="chat-typing" style="display:none;padding:8px 18px;background:var(--surface)">
+          <div class="msg-row">
+            <div class="ai-avatar msg-avatar">
+              <span class="material-symbols-outlined" style="color:var(--accent);font-size:13px">bolt</span>
+            </div>
+            <div class="bubble ai" style="padding:10px 16px">
+              <div class="typing-dots">
+                <div class="dot"></div><div class="dot"></div><div class="dot"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="quick-row">
+          <button class="qp a" onclick="quickPrompt('What skills should I focus on for my next role?')">Career growth?</button>
+          <button class="qp b" onclick="quickPrompt('Review my resume and give specific improvements')">Resume tips</button>
+          <button class="qp c" onclick="quickPrompt('What LeetCode topics should I practice for target companies?')">DSA roadmap</button>
+          <button class="qp" onclick="quickPrompt('What projects should I build to improve my portfolio?')">Project ideas</button>
+        </div>
+
+        <div class="chat-input-wrap">
+          <div id="comp-tts-indicator">
+            <div style="display:flex;gap:3px;align-items:center">
+              <div class="wave-bar"></div><div class="wave-bar"></div><div class="wave-bar"></div><div class="wave-bar"></div>
+            </div>
+            <span style="font-size:11px;font-weight:500">AI Mentor speaking...</span>
+            <button class="stop-btn" onclick="stopMentorTTS()">Stop</button>
+          </div>
+
+          <div class="input-row">
+            <button id="comp-voice-btn" class="icon-btn" onclick="toggleCompVoiceInput()" title="Voice input">
+              <span id="comp-voice-icon" class="material-symbols-outlined">mic</span>
+            </button>
+            <input id="chat-input" class="chat-input-field" type="text" placeholder="Ask your AI mentor or speak with the mic..."/>
+            <button class="icon-btn send" onclick="sendMentorMessage()">
+              <span class="material-symbols-outlined">send</span>
+            </button>
+          </div>
+          <p id="comp-voice-status" class="status-hint">🎤 Mic active · Press Enter to send</p>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /content -->
+</main>
+
+<script>
+const BACKEND = 'http://localhost:5000';
+const sessionId = localStorage.getItem('ca_session_id') || '';
+
+// ── Theme ────────────────────────────────────────────────────────────
+const html = document.documentElement;
+const stored = localStorage.getItem('app-theme');
+if (stored === 'light') { html.setAttribute('data-theme','light'); document.getElementById('theme-icon').textContent='dark_mode'; }
+else { html.setAttribute('data-theme','dark'); document.getElementById('theme-icon').textContent='light_mode'; }
+
+function toggleTheme() {
+  const isLight = html.getAttribute('data-theme') === 'light';
+  html.setAttribute('data-theme', isLight ? 'dark' : 'light');
+  document.getElementById('theme-icon').textContent = isLight ? 'light_mode' : 'dark_mode';
+  localStorage.setItem('app-theme', isLight ? 'dark' : 'light');
+  if (radarChart) { radarChart.destroy(); radarChart = null; }
+  if (lcDonutChart) { lcDonutChart.destroy(); lcDonutChart = null; }
+  setTimeout(() => {
+    if (_lastSkills && _lastSkills.length >= 3) renderRadar(_lastSkills);
+    if (_lastLCData) renderLCDonut(_lastLCData.e, _lastLCData.m, _lastLCData.h);
+  }, 50);
+}
+
+// ── Sidebar ──────────────────────────────────────────────────────────
+function openSidebar()  { document.getElementById('sidebar').classList.add('open'); document.getElementById('overlay').classList.add('open'); }
+function closeSidebar() { document.getElementById('sidebar').classList.remove('open'); document.getElementById('overlay').classList.remove('open'); }
+
+// ── Active nav ───────────────────────────────────────────────────────
+const navItems = document.querySelectorAll('.nav-item');
+const sectionIds = ['section-dashboard','section-performance','section-ai-insights','section-resume-lab','section-ai-chat'];
+function setActiveNav(id) {
+  navItems.forEach(el => {
+    const active = el.dataset.section === id;
+    el.classList.toggle('active', active);
+  });
+}
+const observer = new IntersectionObserver(entries => {
+  entries.forEach(e => { if (e.isIntersecting) setActiveNav(e.target.id); });
+}, { rootMargin: '-25% 0px -65% 0px' });
+sectionIds.forEach(id => { const el = document.getElementById(id); if (el) observer.observe(el); });
+
+// ── Charts ───────────────────────────────────────────────────────────
+let lcDonutChart = null, radarChart = null;
+let _lastSkills = [], _lastLCData = null;
+
+function chartTextColor() {
+  return html.getAttribute('data-theme') === 'light' ? '#4a5180' : '#8a94b8';
+}
+function chartGridColor() {
+  return html.getAttribute('data-theme') === 'light' ? 'rgba(0,0,0,0.06)' : 'rgba(255,255,255,0.06)';
+}
+
+function renderLCDonut(easy, medium, hard) {
+  _lastLCData = { e: easy, m: medium, h: hard };
+  const ctx = document.getElementById('lc-donut-chart').getContext('2d');
+  if (lcDonutChart) lcDonutChart.destroy();
+  lcDonutChart = new Chart(ctx, {
+    type: 'doughnut',
+    data: {
+      labels: ['Easy','Medium','Hard'],
+      datasets: [{
+        data: [easy, medium, hard],
+        backgroundColor: ['rgba(0,212,170,0.75)','rgba(176,111,255,0.75)','rgba(255,107,107,0.75)'],
+        borderColor: ['#00d4aa','#b06fff','#ff6b6b'],
+        borderWidth: 2,
+      }]
+    },
+    options: {
+      cutout: '72%', responsive: true, maintainAspectRatio: true,
+      plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => ` ${c.label}: ${c.parsed}` } } }
+    }
+  });
+}
+
+function renderRadar(skills) {
+  _lastSkills = skills;
+  const ctx = document.getElementById('skills-radar-chart').getContext('2d');
+  if (radarChart) radarChart.destroy();
+  const labels = skills.slice(0,6).map(s => s.length > 11 ? s.substring(0,11)+'…' : s);
+  const values = labels.map(() => Math.floor(Math.random()*35)+60);
+  radarChart = new Chart(ctx, {
+    type: 'radar',
+    data: {
+      labels,
+      datasets: [{
+        label: 'Proficiency', data: values,
+        backgroundColor: 'rgba(79,142,255,0.1)',
+        borderColor: 'rgba(79,142,255,0.7)',
+        pointBackgroundColor: '#4f8eff',
+        pointRadius: 3, borderWidth: 1.5,
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: true,
+      scales: {
+        r: {
+          min: 0, max: 100,
+          grid: { color: chartGridColor() },
+          ticks: { display: false },
+          pointLabels: { color: chartTextColor(), font: { size: 10, family: 'DM Sans' } },
+          angleLines: { color: chartGridColor() },
+        }
+      },
+      plugins: { legend: { display: false } }
+    }
+  });
+}
+
+function generateHeatmap() {
+  const hm = document.getElementById('heatmap');
+  hm.innerHTML = '';
+  const isDark = html.getAttribute('data-theme') === 'dark';
+  const colors = isDark
+    ? ['#1c2540','rgba(79,142,255,0.15)','rgba(79,142,255,0.3)','rgba(79,142,255,0.55)','rgba(79,142,255,0.8)']
+    : ['#e8ecf8','rgba(37,99,235,0.1)','rgba(37,99,235,0.25)','rgba(37,99,235,0.45)','rgba(37,99,235,0.7)'];
+  for (let i = 0; i < 84; i++) {
+    const cell = document.createElement('div');
+    cell.className = 'heatmap-cell';
+    cell.style.background = colors[Math.floor(Math.random()*colors.length)];
+    hm.appendChild(cell);
+  }
+}
+
+// ── Data render ──────────────────────────────────────────────────────
+function renderData(d) {
+  document.getElementById('loading-badge').style.display = 'none';
+  const sb = document.getElementById('success-badge');
+  sb.style.display = 'flex';
+  document.getElementById('sidebar-username').textContent = d.github?.username || 'Your Profile';
+
+  const sc = d.scores || {};
+  const overall = sc.overall ?? 0;
+  document.getElementById('score-overall').textContent  = (sc.overall  ?? '—') + (sc.overall != null ? '%' : '');
+  document.getElementById('score-github').textContent   = (sc.github   ?? '—') + (sc.github   != null ? '%' : '');
+  document.getElementById('score-leetcode').textContent = (sc.leetcode ?? '—') + (sc.leetcode != null ? '%' : '');
+  document.getElementById('score-resume').textContent   = (sc.resume   ?? '—') + (sc.resume   != null ? '%' : '');
+
+  // Ring
+  const circ = 2 * Math.PI * 30;
+  const offset = circ - (circ * overall / 100);
+  document.getElementById('ring-overall').style.strokeDasharray = circ;
+  document.getElementById('ring-overall').style.strokeDashoffset = offset;
+
+  // GitHub
+  const gh = d.github || {};
+  document.getElementById('github-username-badge').textContent = gh.username ? `@${gh.username}` : 'GitHub';
+  document.getElementById('gh-repos').textContent = gh.public_repos ?? '—';
+  document.getElementById('gh-followers').textContent = gh.followers ?? '—';
+  const lines = (gh.summary || '').split('\n').filter(Boolean);
+  document.getElementById('gh-activity').textContent = lines.length || '—';
+
+  const evEl = document.getElementById('github-events');
+  evEl.innerHTML = '';
+  (lines.length ? lines.slice(0,5) : ['No recent public events found.']).forEach(line => {
+    const d2 = document.createElement('div');
+    d2.className = 'event-item';
+    d2.innerHTML = `<div class="event-dot"></div><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${line.replace(/^-\s*/,'')}</span>`;
+    evEl.appendChild(d2);
+  });
+  generateHeatmap();
+
+  // LeetCode
+  const lc = d.leetcode || {};
+  const chart = lc.chart || {};
+  document.getElementById('lc-total').textContent = chart.total ?? (lc.totalSolved ?? '—');
+  document.getElementById('lc-easy').textContent = chart.easy ?? (lc.easySolved ?? '—');
+  document.getElementById('lc-medium').textContent = chart.medium ?? (lc.mediumSolved ?? '—');
+  document.getElementById('lc-hard').textContent = chart.hard ?? (lc.hardSolved ?? '—');
+  document.getElementById('lc-acceptance').textContent = (lc.acceptanceRate ?? '—') + '%';
+  const ranking = lc.ranking || 0;
+  const rankPct = ranking ? Math.max(0, 100-(ranking/500000*100)) : 50;
+  document.getElementById('lc-ranking').textContent = ranking ? `Top ${(100-rankPct).toFixed(0)}%` : '—';
+  setTimeout(() => { document.getElementById('lc-ranking-bar').style.width = rankPct+'%'; }, 200);
+  renderLCDonut(chart.easy||50, chart.medium||30, chart.hard||10);
+
+  // AI Insights
+  const ai = d.ai_insights || {};
+  document.getElementById('gap-analysis-text').textContent = ai.gap_analysis || 'No data available.';
+  document.getElementById('roadmap-w1').textContent = ai.roadmap_week1_2 || 'Focus on fundamentals.';
+  document.getElementById('roadmap-w2').textContent = ai.roadmap_week3_4 || 'Build projects.';
+  document.getElementById('project-rec').textContent = ai.project_recommendation || 'Build a full-stack application.';
+
+  const sEl = document.getElementById('strengths-list'); sEl.innerHTML = '';
+  (ai.strengths || []).forEach(s => {
+    const div = document.createElement('div');
+    div.className = 'item-row';
+    div.innerHTML = `<span class="material-symbols-outlined" style="color:var(--accent2)">check_circle</span><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${s}</span>`;
+    sEl.appendChild(div);
+  });
+  const wEl = document.getElementById('weaknesses-list'); wEl.innerHTML = '';
+  (ai.weaknesses || []).forEach(w => {
+    const div = document.createElement('div');
+    div.className = 'item-row';
+    div.innerHTML = `<span class="material-symbols-outlined" style="color:var(--accent4)">warning</span><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${w}</span>`;
+    wEl.appendChild(div);
+  });
+
+  // Resume
+  const ra = d.resume_analysis || {};
+  const optScore = ra.optimization_score || d.scores?.resume || 70;
+  document.getElementById('resume-opt-score').textContent = optScore+'%';
+  document.getElementById('resume-opt-desc').textContent = `Better than ${optScore}% of applicants`;
+  setTimeout(() => { document.getElementById('resume-opt-bar').style.width = optScore+'%'; }, 200);
+  setTimeout(() => { document.getElementById('resume-opt-bar').style.width = optScore+'%'; }, 300);
+
+  const tagsEl = document.getElementById('skills-tags'); tagsEl.innerHTML = '';
+  (d.skills || []).slice(0,12).forEach(skill => {
+    const span = document.createElement('span');
+    span.className = 'tag'; span.textContent = skill;
+    tagsEl.appendChild(span);
+  });
+
+  const impEl = document.getElementById('improvements-list'); impEl.innerHTML = '';
+  (ra.improvements || []).forEach(item => {
+    const div = document.createElement('div');
+    div.className = 'item-row';
+    div.innerHTML = `<span class="material-symbols-outlined" style="color:var(--accent4);font-size:14px">cancel</span><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${item}</span>`;
+    impEl.appendChild(div);
+  });
+  const optEl = document.getElementById('optimized-list'); optEl.innerHTML = '';
+  (ra.optimized_items || []).forEach(item => {
+    const div = document.createElement('div');
+    div.className = 'item-row';
+    div.innerHTML = `<span class="material-symbols-outlined" style="color:var(--accent2);font-size:14px">check_circle</span><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${item}</span>`;
+    optEl.appendChild(div);
+  });
+  if (d.skills?.length >= 3) renderRadar(d.skills);
+
+  const skills = (d.skills || []).slice(0,4).join(', ');
+  document.getElementById('mentor-welcome').textContent =
+    `Welcome! I've analyzed your profile. Your overall score is ${sc.overall||'—'}%. You have strong skills in ${skills||'software development'}. ${ra.strength_summary||"Let's work together to accelerate your career growth!"} What would you like to focus on today?`;
+}
+
+// ── Voice TTS ────────────────────────────────────────────────────────
+let mentorAudio = null, compElevenLabsFailed = false, compUserInteracted = false, compPendingTTS = null;
+document.addEventListener('click', () => { compUserInteracted = true; if (compPendingTTS) { const t=compPendingTTS; compPendingTTS=null; speakMentorText(t); } });
+
+let _bestVoice = null;
+if ('speechSynthesis' in window) {
+  const loadVoice = () => {
+    const voices = window.speechSynthesis.getVoices();
+    _bestVoice = voices.find(v=>v.lang.startsWith('en')&&!v.localService)||voices.find(v=>v.lang.startsWith('en'))||null;
+  };
+  window.speechSynthesis.onvoiceschanged = loadVoice; loadVoice();
+}
+
+function speakWithBrowserMentor(text) {
+  if (!('speechSynthesis' in window)) return;
+  window.speechSynthesis.cancel();
+  const utter = new SpeechSynthesisUtterance(text);
+  utter.rate=0.95; utter.pitch=1.0; utter.volume=1.0;
+  if (_bestVoice) utter.voice = _bestVoice;
+  const ind = document.getElementById('comp-tts-indicator');
+  utter.onstart = () => ind.classList.add('speaking');
+  utter.onend = utter.onerror = () => ind.classList.remove('speaking');
+  window.speechSynthesis.speak(utter);
+}
+
+async function speakMentorText(text) {
+  if (!text) return;
+  if (!compUserInteracted) { compPendingTTS=text; document.getElementById('comp-voice-status').textContent='🔊 Click anywhere to hear AI voice'; return; }
+  if (compElevenLabsFailed) { speakWithBrowserMentor(text); return; }
+  stopMentorTTS();
+  try {
+    const resp = await fetch(`${BACKEND}/api/tts`,{ method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({text,mode:'companion'}) });
+    if (resp.status===402||!resp.ok) { compElevenLabsFailed=true; speakWithBrowserMentor(text); return; }
+    const blob = await resp.blob();
+    const url = URL.createObjectURL(blob);
+    mentorAudio = new Audio(url);
+    document.getElementById('comp-tts-indicator').classList.add('speaking');
+    mentorAudio.play().catch(()=>speakWithBrowserMentor(text));
+    mentorAudio.onended = () => { document.getElementById('comp-tts-indicator').classList.remove('speaking'); URL.revokeObjectURL(url); };
+  } catch(e) { compElevenLabsFailed=true; speakWithBrowserMentor(text); }
+}
+
+function stopMentorTTS() {
+  if (mentorAudio) { mentorAudio.pause(); mentorAudio=null; }
+  if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+  document.getElementById('comp-tts-indicator').classList.remove('speaking');
+}
+
+// Voice input
+let compMediaRecorder=null, compAudioChunks=[], compIsRecording=false;
+async function toggleCompVoiceInput() { if (compIsRecording) stopCompRecording(); else await startCompRecording(); }
+async function startCompRecording() {
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({audio:true});
+    compAudioChunks=[];
+    compMediaRecorder = new MediaRecorder(stream,{mimeType:'audio/webm'});
+    compMediaRecorder.ondataavailable = e => { if(e.data.size>0) compAudioChunks.push(e.data); };
+    compMediaRecorder.onstop = async () => {
+      stream.getTracks().forEach(t=>t.stop());
+      await transcribeCompAudio(new Blob(compAudioChunks,{type:'audio/webm'}));
+    };
+    compMediaRecorder.start(); compIsRecording=true;
+    document.getElementById('comp-voice-btn').classList.add('recording');
+    document.getElementById('comp-voice-icon').textContent='stop_circle';
+    document.getElementById('comp-voice-status').textContent='🔴 Recording... click to stop';
+  } catch(e) { alert('Microphone access denied.'); }
+}
+function stopCompRecording() {
+  if(compMediaRecorder&&compMediaRecorder.state!=='inactive') compMediaRecorder.stop();
+  compIsRecording=false;
+  document.getElementById('comp-voice-btn').classList.remove('recording');
+  document.getElementById('comp-voice-icon').textContent='mic';
+  document.getElementById('comp-voice-status').textContent='⏳ Transcribing...';
+}
+async function transcribeCompAudio(blob) {
+  try {
+    const fd=new FormData(); fd.append('audio',blob,'recording.webm');
+    const resp=await fetch(`${BACKEND}/api/stt`,{method:'POST',body:fd});
+    if(!resp.ok){document.getElementById('comp-voice-status').textContent='⚠️ STT error';return;}
+    const data=await resp.json();
+    if(data.text){document.getElementById('chat-input').value=data.text;sendMentorMessage();}
+  }catch(e){document.getElementById('comp-voice-status').textContent='⚠️ STT error';}
+  finally{setTimeout(()=>{document.getElementById('comp-voice-status').textContent='🎤 Mic active · Press Enter to send';},3000);}
+}
+
+// ── Chat ─────────────────────────────────────────────────────────────
+function appendChatMessage(text, role) {
+  const container = document.getElementById('chat-messages');
+  const isAI = role === 'ai';
+  const div = document.createElement('div');
+  if (isAI) {
+    div.className = 'msg-row';
+    div.dataset.ttsText = text;
+    div.innerHTML = `
+      <div class="ai-avatar msg-avatar"><span class="material-symbols-outlined" style="color:var(--accent);font-size:13px">bolt</span></div>
+      <div>
+        <div class="bubble ai">${text}</div>
+        <button class="replay-btn" onclick="speakMentorText(this.closest('[data-tts-text]').dataset.ttsText)">
+          <span class="material-symbols-outlined">volume_up</span> Replay
+        </button>
+      </div>`;
+  } else {
+    div.className = 'msg-row user';
+    div.innerHTML = `<div class="bubble user">${text}</div>`;
+  }
+  container.appendChild(div);
+  container.scrollTop = container.scrollHeight;
+}
+
+function showChatTyping(show) { document.getElementById('chat-typing').style.display = show ? 'block' : 'none'; }
+
+async function sendMentorMessage() {
+  const input = document.getElementById('chat-input');
+  const text = input.value.trim();
+  if (!text) return;
+  appendChatMessage(text, 'user');
+  input.value = '';
+  showChatTyping(true);
+
+  try {
+    const resp = await fetch(`${BACKEND}/api/companion/chat`,{
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({session_id:sessionId, message:text})
+    });
+    const data = await resp.json();
+    showChatTyping(false);
+    const reply = data.reply || 'Sorry, something went wrong.';
+    appendChatMessage(reply, 'ai');
+    speakMentorText(reply);
+  } catch(e) {
+    showChatTyping(false);
+    appendChatMessage('Connection error. Is the backend running at localhost:5000?', 'ai');
+  }
+}
+
+function quickPrompt(text) { document.getElementById('chat-input').value=text; sendMentorMessage(); }
+document.getElementById('chat-input').addEventListener('keydown', e => { if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendMentorMessage();} });
+
+// ── Init ──────────────────────────────────────────────────────────────
+async function init() {
+  if (!sessionId) {
+    document.getElementById('loading-badge').innerHTML = '⚠️ No session';
+    renderData({ scores:{}, github:{}, leetcode:{chart:{}}, ai_insights:{}, resume_analysis:{}, skills:[] });
+    return;
+  }
+  try {
+    const resp = await fetch(`${BACKEND}/api/companion/analyze`,{
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({session_id:sessionId})
+    });
+    if (!resp.ok) throw new Error();
+    renderData(await resp.json());
+  } catch(e) {
+    document.getElementById('loading-badge').innerHTML = '⚠️ Backend not reachable';
+    renderData({
+      scores:{overall:72,github:65,leetcode:60,resume:78},
+      github:{username:'your-profile',public_repos:15,followers:24,summary:'- Pushed 3 commits to main\n- Opened pull request #42\n- Starred 2 repos\n- Reviewed code changes'},
+      leetcode:{chart:{easy:80,medium:55,hard:15,total:150},ranking:0,acceptanceRate:62},
+      ai_insights:{
+        gap_analysis:'Connect the backend to see personalized insights from your GitHub, LeetCode, and resume.',
+        strengths:['Profile uploaded successfully','Ready for AI analysis'],
+        weaknesses:['Run the Flask backend (python app.py)','Re-analyze from the home page'],
+        roadmap_week1_2:'Start the backend server and analyze your full profile.',
+        roadmap_week3_4:'Explore interview mode with live camera coaching.',
+        project_recommendation:'Build a portfolio project aligned with your top skills.',
+      },
+      resume_analysis:{optimization_score:78,improvements:['Connect backend for personalized tips'],optimized_items:['Resume uploaded']},
+      skills:['Python','JavaScript','React','Node.js','SQL','Git','TypeScript','FastAPI'],
+    });
+  }
+}
+
+window.addEventListener('load', init);
+</script>
+</body>
+</html>
